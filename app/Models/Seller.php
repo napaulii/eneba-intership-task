@@ -14,6 +14,7 @@ class Seller extends Model
         return ['rating' => 'decimal:1'];
     }
 
+    /** @return HasMany<Offer, $this> */
     public function offers(): HasMany
     {
         return $this->hasMany(Offer::class);

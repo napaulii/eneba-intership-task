@@ -21,6 +21,7 @@ class HomepageBlock extends Model
         ];
     }
 
+    /** @return BelongsToMany<Product, $this> */
     public function products(): BelongsToMany
     {
         return $this->belongsToMany(Product::class, 'homepage_block_product')

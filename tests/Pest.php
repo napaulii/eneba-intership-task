@@ -48,3 +48,45 @@ function something()
 {
     // ..
 }
+
+/*
+|--------------------------------------------------------------------------
+| Marketplace test helpers
+|--------------------------------------------------------------------------
+*/
+
+use App\Enums\KeyStatus;
+use App\Models\DigitalKey;
+use App\Models\Offer;
+use App\Models\Product;
+use App\Models\Seller;
+use Illuminate\Support\Str;
+
+/** Create a product (unless one is given) with a seller offer and $keys unsold keys. */
+function makeOffer(array $product = [], int $priceCents = 1000, int $keys = 3, ?Product $existing = null, ?Seller $seller = null, ?int $originalCents = null): Offer
+{
+    static $n = 0;
+    $n++;
+
+    $product = $existing ?? Product::create(array_merge([
+        'name' => "Game {$n}",
+        'slug' => "game-{$n}",
+        'description' => 'A test game.',
+        'platform' => 'Steam',
+        'region' => 'Global',
+        'genre' => 'Action',
+    ], $product));
+
+    $offer = Offer::create([
+        'product_id' => $product->id,
+        'seller_id' => ($seller ?? Seller::create(['name' => "Seller {$n}", 'rating' => 4.5]))->id,
+        'price_cents' => $priceCents,
+        'original_price_cents' => $originalCents,
+    ]);
+
+    for ($i = 0; $i < $keys; $i++) {
+        DigitalKey::create(['offer_id' => $offer->id, 'key' => strtoupper(Str::random(15)), 'status' => KeyStatus::Available]);
+    }
+
+    return $offer;
+}

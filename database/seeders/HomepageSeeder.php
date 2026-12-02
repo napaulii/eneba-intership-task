@@ -34,11 +34,11 @@ class HomepageSeeder extends Seeder
             'Stardew Valley', 'Hades', 'Resident Evil 4', 'Palworld',
         ]);
 
-        $newest = Product::orderByDesc('release_date')->limit(8)->pluck('name')->all();
+        $newest = Product::orderByDesc('release_date')->limit(8)->get()->map(fn (Product $p) => $p->name)->all();
         $this->productList('new-releases', 'Latest releases', 'Fresh arrivals in the store', 4, $newest);
     }
 
-    /** @param list<string> $productNames */
+    /** @param array<int, string> $productNames */
     private function productList(string $slug, string $title, string $subtitle, int $position, array $productNames): void
     {
         $block = HomepageBlock::updateOrCreate(['slug' => $slug], [

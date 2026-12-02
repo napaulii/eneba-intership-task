@@ -48,5 +48,34 @@ Created: 7 migrations, 7 models (+ `User::orders()`), 5 enums, `MarketplaceSeede
 - First draft of `DatabaseSeeder` did not call the new seeders and was not idempotent; rewritten using `firstOrCreate` and `$this->call()`.
 - Used additive `migrate`/`db:seed` rather than `migrate:fresh` to avoid destroying local data.
 
+### Prompt (Phase 3)
+"Start Phase 3" — backend API: catalog, search/filter/sort, product detail with offers, homepage content, cart pricing, checkout and orders.
+
+### Phase 3 — Backend decisions
+| Decision | Reason |
+|---|---|
+| JSON routes in `routes/api.php`, mounted under `/api` with the **web** middleware group (`bootstrap/app.php`) | Same session cookie + CSRF protection as Fortify login; no extra token system needed. Verified: a POST without a CSRF token returns 419 |
+| Catalog lists only products with at least one **in-stock** offer; "in stock" = an offer with an unsold key (`Offer::unsoldKeys()` is the single definition) | Customers never see items they can't buy; avoids NULL-price sorting differences between SQLite and Postgres |
+| Search = SQL `LIKE` (all words, case-insensitive, wildcards escaped) with a Levenshtein typo fallback in PHP (`ProductSearch`) | No Elasticsearch; same behaviour on SQLite and Postgres; tolerance grows with word length (<=3 letters exact, <=6 one typo, else two) |
+| Relevance order is computed in PHP over matching ids, then paged (`ProductCatalog::paginateByRelevance`) | PHPStan rejected building a raw SQL `CASE`; this avoids raw SQL entirely and the matching set is small |
+| Filters: repeated or comma-separated `platform`/`region`, `min_price`/`max_price` in euros converted to cents, validated by a FormRequest | Predictable validation errors (422 JSON) |
+| `CartPricer` is the only place prices/stock are computed; client sends only `offer_id` + `quantity` | "Never trust frontend prices"; cart validation and checkout share the same logic |
+| `CheckoutService::placeOrder` runs in one DB transaction: re-price, optional `expected_total_cents` check (409 `price_changed`), lock unsold keys (`lockForUpdate`), claim each with a conditional UPDATE, insert order items | Atomic; two buyers cannot get the same key; DB UNIQUE on `order_items.digital_key_id` is the final backstop |
+| Payment is simulated (`payment_method` card/paypal, always succeeds); no card data collected | Assignment: no real payment processing |
+| `OrderPolicy::view` (403 for other users); activation keys appear only in `GET /api/orders/{id}` and the checkout response, never in the list or product endpoints | Prevent key leakage |
+
+Endpoints: `GET /api/home`, `/api/filters`, `/api/products`, `/api/products/{slug}`; `POST /api/cart/validate`; authenticated: `POST /api/checkout`, `GET /api/orders`, `GET /api/orders/{id}`.
+
+### Verification (Phase 3)
+- 24 new Pest feature tests (catalog, search, typos, filters, sorting, pagination, validation, homepage, product page key-leak check, cart pricing, checkout success, duplicate-key prevention, rollback on partial failure, price-change warning, authorization). Suite: 51 tests, 49 pass, 2 skipped (pre-existing).
+- Manual curl checks against the seeded local DB: typo query `cyberpnk` finds Cyberpunk 2077; `baldurs gate` finds Baldur's Gate 3; Xbox + max price filter + sort works.
+- `phpstan` (level 7) and `pint` pass.
+- Not yet verified: concurrent checkout on real PostgreSQL (row locks are a no-op on SQLite); will be checked with a Postgres run before deployment.
+
+### Errors / fixes (Phase 3)
+- Price filter bug found by curl: `max_price` was rejected whenever `min_price` was absent because of an unconditional `gte:min_price` rule. Fixed with `Rule::when(filled('min_price'), ...)`.
+- PHPStan reported 89 errors on the new code (missing generics, array types, scope calls from untyped closures, enum-cast properties). Fixed at the source with PHPDoc generics, typed returns, and `Offer::unsoldKeys()/inStockConstraint()` helpers; no ignore comments or baseline.
+- A weak test that only asserted the route had the `web` middleware was deleted (it did not prove CSRF enforcement); CSRF was verified manually instead.
+
 ## Full conversation transcript
 _To be exported at the end of the project; see the export instructions given in chat. This section will link to the exported file once it has been generated and verified._

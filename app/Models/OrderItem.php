@@ -14,16 +14,19 @@ class OrderItem extends Model
         return ['price_cents' => 'integer'];
     }
 
+    /** @return BelongsTo<Order, $this> */
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
     }
 
+    /** @return BelongsTo<Offer, $this> */
     public function offer(): BelongsTo
     {
         return $this->belongsTo(Offer::class);
     }
 
+    /** @return BelongsTo<DigitalKey, $this> */
     public function digitalKey(): BelongsTo
     {
         return $this->belongsTo(DigitalKey::class);
