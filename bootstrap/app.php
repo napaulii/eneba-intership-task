@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         then: function (): void {
             // JSON API for the React frontend. Uses the "web" group so it shares the
             // session cookie + CSRF protection with Laravel's built-in authentication.
-            Route::middleware('web')->prefix('api')->name('api.')->group(base_path('routes/api.php'));
+            Route::middleware(['web', 'throttle:120,1'])->prefix('api')->name('api.')->group(base_path('routes/api.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

@@ -87,7 +87,7 @@ export default function Product({ slug }: { slug: string }) {
                 / <span className="text-foreground">{product.name}</span>
             </nav>
 
-            <div className="grid gap-8 md:grid-cols-[280px_1fr] lg:grid-cols-[340px_1fr]">
+            <div className="grid gap-8 md:grid-cols-[280px_minmax(0,1fr)] lg:grid-cols-[340px_minmax(0,1fr)]">
                 <CoverImage
                     src={product.cover_image_url}
                     alt={`${product.name} cover`}

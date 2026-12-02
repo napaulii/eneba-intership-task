@@ -155,7 +155,7 @@ export default function Cart() {
             ) : !data ? (
                 <LoadingIndicator label="Checking prices…" />
             ) : (
-                <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
+                <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
                     <ul
                         className={`space-y-4 ${loading ? 'opacity-60' : ''}`}
                         aria-busy={loading}

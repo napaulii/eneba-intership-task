@@ -119,40 +119,91 @@ Built: header with global search (debounced suggestions, keyboard navigation, "s
 - Small polish after testing: dismiss the "added to cart" toast on Buy now, clear the search box after choosing a suggestion, rebrand auth/sidebar logos.
 
 ### Prompt (Phase 5)
+
 "Start Phase 5" — complete purchase flow: authentication integration, checkout, simulated payment, key delivery, order confirmation and order history.
 
 ### Phase 5 — Decisions
-| Decision | Reason |
-|---|---|
-| `/checkout`, `/orders`, `/orders/{id}` sit behind Laravel's `auth` middleware; guests are redirected to login and then returned to the page they wanted (Laravel "intended" URL), also after registering | Required protection with no custom auth code; the cart survives because it is in localStorage |
-| Fortify `home` changed from `/dashboard` to `/`; `/dashboard` now redirects to the order history; the starter dashboard page was removed; auth tests updated accordingly | The starter dashboard had no purpose in a storefront |
-| Settings pages moved from the sidebar layout to the storefront layout | One consistent look and navigation across the app |
-| Simulated payment has only a payment-method choice (card / PayPal), **no card fields** | Collecting card-like input in a fake form would be misleading and unnecessary; UI states clearly that nothing is processed |
-| Checkout sends only `items`, `payment_method` and `expected_total_cents`; on 409 (price changed) or 422 (unavailable) the page re-validates and shows the new prices | Server stays the source of truth while the customer gets a clear message |
-| After a successful payment the cart is cleared immediately and the page shows a short "opening your order" state | Prevents accidental double-purchase and avoids flashing an empty-cart screen |
-| Confirmation and history are the same data source: `GET /api/orders/{id}` (keys, owner only) and `GET /api/orders` (no keys). A `?placed=1` query shows the success banner | No duplicated logic; keys are fetched fresh, never stored in the browser |
-| Shared `useCartPricing` hook used by cart and checkout | One implementation of price/stock validation on the client |
+
+| Decision                                                                                                                                                                                                 | Reason                                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `/checkout`, `/orders`, `/orders/{id}` sit behind Laravel's `auth` middleware; guests are redirected to login and then returned to the page they wanted (Laravel "intended" URL), also after registering | Required protection with no custom auth code; the cart survives because it is in localStorage                              |
+| Fortify `home` changed from `/dashboard` to `/`; `/dashboard` now redirects to the order history; the starter dashboard page was removed; auth tests updated accordingly                                 | The starter dashboard had no purpose in a storefront                                                                       |
+| Settings pages moved from the sidebar layout to the storefront layout                                                                                                                                    | One consistent look and navigation across the app                                                                          |
+| Simulated payment has only a payment-method choice (card / PayPal), **no card fields**                                                                                                                   | Collecting card-like input in a fake form would be misleading and unnecessary; UI states clearly that nothing is processed |
+| Checkout sends only `items`, `payment_method` and `expected_total_cents`; on 409 (price changed) or 422 (unavailable) the page re-validates and shows the new prices                                     | Server stays the source of truth while the customer gets a clear message                                                   |
+| After a successful payment the cart is cleared immediately and the page shows a short "opening your order" state                                                                                         | Prevents accidental double-purchase and avoids flashing an empty-cart screen                                               |
+| Confirmation and history are the same data source: `GET /api/orders/{id}` (keys, owner only) and `GET /api/orders` (no keys). A `?placed=1` query shows the success banner                               | No duplicated logic; keys are fetched fresh, never stored in the browser                                                   |
+| Shared `useCartPricing` hook used by cart and checkout                                                                                                                                                   | One implementation of price/stock validation on the client                                                                 |
 
 Built: `shop/checkout`, `shop/order` (confirmation + key copy buttons), `shop/orders` (history); header and footer link to order history.
 
 ### Verification (Phase 5)
+
 - New Pest tests (`PurchasePagesTest`, updated auth/dashboard tests): guests redirected for customer pages, pages render for logged-in users, public pages open to guests, intended-URL redirect after login and after registration. Full suite: 61 tests, 59 pass, 2 skipped (pre-existing). PHPStan, Pint, `npm run check`, `tsc` and the production build pass.
 - Real browser end-to-end run on a **separate throwaway SQLite database** (second server on 127.0.0.1:8001) so the dev database stayed untouched (verified: 0 orders, 0 sold keys there):
-  1. Guest added Elden Ring (GameStash, EUR 32.59) via Buy now -> cart -> Proceed to checkout -> redirected to login.
-  2. Registered a new test account -> returned to `/checkout` automatically.
-  3. Paid -> redirected to `/orders/1?placed=1` showing the success banner and one activation key with a copy button; cart emptied.
-  4. DB check: 1 order (paid/completed, EUR 32.59), 1 order item, that key `sold` with `sold_at` set, 375 keys still available.
-  5. Order history lists the order; `/api/orders/1` = 200 for the owner, 403 for another user's order, 404 for a missing one; the UI shows "Order not available".
-  6. Price-change test: changed an offer price in the DB after the checkout page loaded, then paid -> server refused (409), page showed the warning and re-priced the button; no order or key was consumed.
-  7. Logged out via the account menu: header shows Log in / Sign up, `/api/orders/1` = 401, `/orders` redirects.
+    1. Guest added Elden Ring (GameStash, EUR 32.59) via Buy now -> cart -> Proceed to checkout -> redirected to login.
+    2. Registered a new test account -> returned to `/checkout` automatically.
+    3. Paid -> redirected to `/orders/1?placed=1` showing the success banner and one activation key with a copy button; cart emptied.
+    4. DB check: 1 order (paid/completed, EUR 32.59), 1 order item, that key `sold` with `sold_at` set, 375 keys still available.
+    5. Order history lists the order; `/api/orders/1` = 200 for the owner, 403 for another user's order, 404 for a missing one; the UI shows "Order not available".
+    6. Price-change test: changed an offer price in the DB after the checkout page loaded, then paid -> server refused (409), page showed the warning and re-priced the button; no order or key was consumed.
+    7. Logged out via the account menu: header shows Log in / Sign up, `/api/orders/1` = 401, `/orders` redirects.
 - Settings page checked on the new layout.
 - Not yet tested in a browser: two simultaneous checkouts for the last key (covered by unit tests on SQLite; real row locking needs PostgreSQL, planned before deployment), and tablet/desktop widths for checkout and order pages.
 
 ### Errors / fixes (Phase 5)
+
 - Running `wayfinder:generate` by hand dropped the `.form()` helpers that the Vite plugin normally generates (type errors in the auth pages); regenerated with `--with-form`.
 - Two planned text replacements silently missed because the formatter had rewrapped the lines; caught by lint (unused imports) and fixed.
 - The first run of the new page test failed because the page files did not exist yet, which confirmed the test really checks page existence.
 - Copy fix: "Payment paid" -> "Payment: paid".
+
+### Prompt (Phase 6)
+
+"Start Phase 6" — testing and polish: customer journey, search/filter/sort, auth and authorization, key availability and duplicate-purchase prevention, fix errors, visual consistency, responsive layouts, production build.
+
+### Phase 6 — Work done
+
+**Automated tests added** (suite is now 72 tests: 70 pass, 2 skipped from the starter kit; 423 assertions):
+
+- `PurchaseJourneyTest`: one test walks homepage -> typo search -> product comparison -> cart pricing -> guest refused -> register -> pay -> keys delivered -> product shows the offer sold out -> order history -> key retrievable -> after logout the order is unreachable.
+- Query-count regression tests: listing 15 products runs the same number of queries as listing 6 (no N+1), and order history uses a constant number of queries.
+- Hostile/unusual search input (SQL-like strings, `%_\`, HTML, Unicode/emoji, blank), over-long term rejected (422), API rate limit (429 after 120 requests/minute).
+
+**Real PostgreSQL verification** (user approved starting OrbStack and pulling the official `postgres:16-alpine` image; used a throwaway container on port 55432, removed afterwards):
+
+- Whole Pest suite: 72 tests, same result on PostgreSQL 16 as on SQLite.
+- `migrate:fresh --seed` works; re-seeding is idempotent (376 keys after a second run); foreign keys and the UNIQUE constraint on `order_items.digital_key_id` are present.
+- Real concurrency test: separate PHP processes boot the app, wait for a shared start time, then all call `CheckoutService::placeOrder` at once.
+  - 10 buyers, 1 key left: exactly 1 order succeeded, 9 were refused.
+  - 12 buyers, 6 keys: exactly 6 succeeded, 6 refused.
+  - 12 buyers each buying two offers (5 keys each, carts in the same call): exactly 5 succeeded, no deadlocks or errors.
+  - Afterwards: every key sold exactly once (17 order items = 17 distinct keys), nothing oversold, and no paid order without items (failed attempts rolled back).
+  - Caveat: this proves the outcome is correct, not which of the three safeguards (row lock, conditional update, UNIQUE constraint) did the work in each case.
+- Note: Laravel's `unsignedInteger` becomes a plain `integer` on PostgreSQL, so "price >= 0" is enforced by validation and code, not by a database check.
+
+**Responsive audit** (script measured horizontal overflow on every page at 375, 768 and 1280 px, plus screenshots of the trickiest pages):
+
+- Found and fixed a real bug: the product page overflowed horizontally at 768 px because the offer rows did not fit the narrow right-hand column. Fix: offer cards stack until the `xl` breakpoint, and all two-column grids use `minmax(0, 1fr)` so columns can shrink.
+- Header is now sticky only from tablet width up (it took ~140 px of a phone screen).
+- After the fix no page overflows at 375, 768 or 1280 px.
+
+**Polish and hardening:**
+
+- Proper SVG favicon and meta description; removed the leftover Laravel favicon/touch icon; page-title fallback is now PixelKeys.
+- Rate limit of 120 requests/minute on all `/api` routes (typo search does extra work).
+- `composer audit` and `npm audit --omit=dev`: no known vulnerabilities.
+
+### Errors / fixes (Phase 6)
+
+- Responsive overflow on the product page (above).
+- The project formatter (`npm run check:fix`) also reformats Markdown, so it re-padded the tables in this log; content unchanged.
+- Docker was not running at first; started OrbStack only after the user approved the plan.
+
+### Still open
+
+- Tablet/desktop screenshots were checked for product, checkout and store; the homepage banner and order pages were only measured, not eyeballed at every width.
+- Security headers (CSP etc.) and secure-cookie settings belong to deployment (Phase 7).
 
 ## Full conversation transcript
 

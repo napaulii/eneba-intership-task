@@ -122,7 +122,7 @@ export default function Checkout() {
             ) : !data ? (
                 <LoadingIndicator label="Checking prices…" />
             ) : (
-                <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
+                <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
                     <div className="space-y-8">
                         <section
                             aria-labelledby="review-heading"

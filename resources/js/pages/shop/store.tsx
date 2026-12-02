@@ -131,7 +131,7 @@ export default function Store() {
                 </div>
             </div>
 
-            <div className="grid gap-8 lg:grid-cols-[260px_1fr]">
+            <div className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
                 <div className={filtersOpen ? 'block' : 'hidden lg:block'}>
                     <FilterSidebar
                         options={filters.data}

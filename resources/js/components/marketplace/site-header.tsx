@@ -28,7 +28,7 @@ export function SiteHeader() {
     const { count } = useCart();
 
     return (
-        <header className="sticky top-0 z-40 border-b border-border bg-header">
+        <header className="z-40 border-b border-border bg-header md:sticky md:top-0">
             <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
                 <Link
                     href={home()}

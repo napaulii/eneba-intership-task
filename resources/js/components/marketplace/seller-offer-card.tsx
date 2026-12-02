@@ -18,7 +18,7 @@ export function SellerOfferCard({
 }) {
     return (
         <li
-            className={`flex flex-col gap-4 rounded-xl border bg-card p-4 sm:flex-row sm:items-center ${
+            className={`flex flex-col gap-4 rounded-xl border bg-card p-4 xl:flex-row xl:items-center ${
                 isBestPrice ? 'border-primary' : 'border-transparent'
             }`}
         >
@@ -51,7 +51,7 @@ export function SellerOfferCard({
                 </div>
             </div>
 
-            <div className="flex items-center justify-between gap-4 sm:justify-end">
+            <div className="flex items-center justify-between gap-4 xl:justify-end">
                 <div className="flex flex-col items-end gap-1">
                     {offer.discount_percent != null && (
                         <DiscountBadge percent={offer.discount_percent} />

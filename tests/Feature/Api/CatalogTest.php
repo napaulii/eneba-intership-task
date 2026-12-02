@@ -164,3 +164,30 @@ it('ranks search results by relevance, then paginates and filters them', functio
 
     $this->getJson('/api/products?q=ring&per_page=2')->assertJsonPath('meta.total', 3)->assertJsonPath('meta.last_page', 2);
 });
+
+it('handles hostile or unusual search input safely', function (string $term) {
+    makeOffer(['name' => 'Elden Ring']);
+
+    $this->getJson('/api/products?'.http_build_query(['q' => $term]))
+        ->assertOk()
+        ->assertJsonStructure(['data', 'meta']);
+})->with([
+    "' OR 1=1 --",
+    '"; DROP TABLE products; --',
+    '%_\\',
+    '<script>alert(1)</script>',
+    'Ünïcödé ✓ 🎮',
+    '   ',
+]);
+
+it('rejects over-long search terms', function () {
+    $this->getJson('/api/products?q='.str_repeat('a', 101))->assertJsonValidationErrors('q');
+});
+
+it('rate limits the API', function () {
+    foreach (range(1, 120) as $i) {
+        $this->getJson('/api/filters')->assertOk();
+    }
+
+    $this->getJson('/api/filters')->assertStatus(429);
+});
