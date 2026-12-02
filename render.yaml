@@ -1,0 +1,42 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# The database lives on Neon (free PostgreSQL that does not expire), not on Render.
+# Values marked "sync: false" are secrets you enter in the Render dashboard; they are never stored in Git.
+services:
+    - type: web
+      name: pixelkeys
+      runtime: docker
+      plan: free
+      region: frankfurt # keep the Neon project in a nearby EU region (e.g. AWS eu-central-1)
+      healthCheckPath: /up
+      autoDeployTrigger: commit
+      envVars:
+          - key: APP_NAME
+            value: PixelKeys
+          - key: APP_ENV
+            value: production
+          - key: APP_DEBUG
+            value: 'false'
+          - key: APP_KEY # generate with: php artisan key:generate --show
+            sync: false
+          - key: APP_URL # e.g. https://pixelkeys.onrender.com (known after the first deploy)
+            sync: false
+          - key: LOG_CHANNEL
+            value: stderr
+          - key: LOG_LEVEL
+            value: warning
+          - key: DB_CONNECTION
+            value: pgsql
+          - key: DB_URL # Neon connection string (secret), e.g. postgresql://user:pass@host/db?sslmode=require
+            sync: false
+          - key: SESSION_DRIVER
+            value: database
+          - key: SESSION_SECURE_COOKIE
+            value: 'true'
+          - key: CACHE_STORE
+            value: database
+          - key: QUEUE_CONNECTION
+            value: sync
+          - key: TRUSTED_PROXIES
+            value: '*'
+          - key: SEED_ON_BOOT
+            value: 'true'

@@ -175,11 +175,11 @@ Built: `shop/checkout`, `shop/order` (confirmation + key copy buttons), `shop/or
 - Whole Pest suite: 72 tests, same result on PostgreSQL 16 as on SQLite.
 - `migrate:fresh --seed` works; re-seeding is idempotent (376 keys after a second run); foreign keys and the UNIQUE constraint on `order_items.digital_key_id` are present.
 - Real concurrency test: separate PHP processes boot the app, wait for a shared start time, then all call `CheckoutService::placeOrder` at once.
-  - 10 buyers, 1 key left: exactly 1 order succeeded, 9 were refused.
-  - 12 buyers, 6 keys: exactly 6 succeeded, 6 refused.
-  - 12 buyers each buying two offers (5 keys each, carts in the same call): exactly 5 succeeded, no deadlocks or errors.
-  - Afterwards: every key sold exactly once (17 order items = 17 distinct keys), nothing oversold, and no paid order without items (failed attempts rolled back).
-  - Caveat: this proves the outcome is correct, not which of the three safeguards (row lock, conditional update, UNIQUE constraint) did the work in each case.
+    - 10 buyers, 1 key left: exactly 1 order succeeded, 9 were refused.
+    - 12 buyers, 6 keys: exactly 6 succeeded, 6 refused.
+    - 12 buyers each buying two offers (5 keys each, carts in the same call): exactly 5 succeeded, no deadlocks or errors.
+    - Afterwards: every key sold exactly once (17 order items = 17 distinct keys), nothing oversold, and no paid order without items (failed attempts rolled back).
+    - Caveat: this proves the outcome is correct, not which of the three safeguards (row lock, conditional update, UNIQUE constraint) did the work in each case.
 - Note: Laravel's `unsignedInteger` becomes a plain `integer` on PostgreSQL, so "price >= 0" is enforced by validation and code, not by a database check.
 
 **Responsive audit** (script measured horizontal overflow on every page at 375, 768 and 1280 px, plus screenshots of the trickiest pages):
@@ -204,6 +204,44 @@ Built: `shop/checkout`, `shop/order` (confirmation + key copy buttons), `shop/or
 
 - Tablet/desktop screenshots were checked for product, checkout and store; the homepage banner and order pages were only measured, not eyeballed at every width.
 - Security headers (CSP etc.) and secure-cookie settings belong to deployment (Phase 7).
+
+### Prompt (Phase 7)
+
+"Start Phase 7" — prepare the app for deployment: Dockerfile/config, production environment variables, Neon PostgreSQL, Render free tier. Standing rule from the brief: do not push, deploy externally or expose credentials without approval.
+
+### Phase 7 — What was prepared (nothing was pushed or deployed)
+
+| Item | Decision / reason |
+|---|---|
+| `Dockerfile` (2 stages) | Stage 1 installs PHP deps (`--no-dev`) and Node deps and compiles the React app (the Vite build also runs `wayfinder:generate`, so PHP and Node are both needed there). Stage 2 is a slim `php:8.4-apache` image with only runtime files: 192 MB, no `.env`, no dev packages, no secrets in the image environment |
+| `docker/entrypoint.sh` | Fails fast if `APP_KEY` is missing; caches config/routes/views at start (config depends on runtime env vars); runs `migrate --force` with retries (Neon/Render cold starts); optional idempotent seeding; then Apache |
+| `docker/apache-vhost.conf`, `php.ini` | Listens on `$PORT`; `public/` as document root; baseline security headers (nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy, HSTS); PHP errors to stderr, display off, OPcache on; minimal `Server` header |
+| `render.yaml` (Blueprint) | Docker web service, free plan, Frankfurt, health check `/up`; secrets (`APP_KEY`, `DB_URL`, `APP_URL`) are `sync: false` so they are entered in the dashboard, never in Git. Keys were checked against Render's published Blueprint spec |
+| `config/trustedproxy.php` + `TRUSTED_PROXIES` env | Render terminates HTTPS in front of the container; trusting the proxy gives correct `https://` URLs and secure cookies. Default is to trust nobody. (First attempt put `env()` in `bootstrap/app.php`; PHPStan flagged it as unreliable with cached config, so it moved to a config file) |
+| Seeder change | The well-known demo account (`test@example.com` / `password`) is only created in `local`/`testing`, never on a public deployment |
+| `docs/DEPLOYMENT.md` | Step-by-step Neon + Render guide, env var table, troubleshooting |
+
+### Verification (Phase 7)
+
+- Built the production image for `linux/amd64` (Render's architecture) after the user approved pulling the base images. Warm and cold starts run against a fresh PostgreSQL 16 container: caches, 10 migrations, seeding, Apache; a second start reports "Nothing to migrate" and the catalog is unchanged (376 keys).
+- Checked in the running container: security headers present; assets (JS/CSS/fonts manifest) served; API search with a typo works; 404 page and validation errors leak no stack trace with `APP_DEBUG=false`; CSRF still enforced (POST without token = 419); guests redirected from `/checkout`; no demo user in the production database.
+- Proxy handling verified both ways: with `TRUSTED_PROXIES=*` URLs become `https://` and cookies get the `secure` flag; with it unset, forged `X-Forwarded-*` headers are ignored.
+- Full purchase journey in a browser against the production image (register from the intended checkout redirect -> pay -> key shown); database rows checked (1 paid order, 1 sold key).
+- New tests: seeder gating by environment, idempotent reseeding, proxy trust on/off. Suite: 77 tests (75 pass, 2 skipped); PHPStan, Pint, lint, TypeScript and the frontend build pass.
+- Secret scan of tracked files: only placeholders (dummy build-only key, example connection strings). No `.env` or database file is tracked.
+- Test containers and the network were removed afterwards (the user's own `rabbitmq` container was not touched).
+
+### Errors / fixes (Phase 7)
+
+- Docker warned that the throw-away build key was set with `ENV`; it is now exported inline for the build commands only.
+- Debian's default Apache `security.conf` overrode my `ServerTokens Prod`; renamed my file to load last and set `ServerName` to silence the startup warning.
+- My first seeder test failed because `db:seed` refuses to run in production without `--force` (a Laravel safety); the test now runs the seeder class directly.
+- PHPStan caught `env()` use outside config (see above).
+
+### Not done yet (needs the user)
+
+- Pushing the repository to GitHub, creating the Neon project, creating the Render service and entering the secrets. The public URL does not exist yet, so the deployed application has **not** been verified.
+- Free-tier spin-down times could not be confirmed from the documentation page that was read; the guide tells the user to check Render's free-plan page.
 
 ## Full conversation transcript
 
