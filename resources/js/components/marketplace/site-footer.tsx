@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Gamepad2 } from 'lucide-react';
 import { cart, home, store } from '@/routes';
+import { index as orders } from '@/routes/orders';
 
 export function SiteFooter() {
     return (
@@ -33,7 +34,7 @@ export function SiteFooter() {
                             </Link>
                         </li>
                         <li>
-                            <Link href="/orders" className="hover:text-white">
+                            <Link href={orders()} className="hover:text-white">
                                 Order history
                             </Link>
                         </li>

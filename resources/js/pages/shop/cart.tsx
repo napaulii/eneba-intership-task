@@ -1,6 +1,5 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { CoverImage } from '@/components/marketplace/cover-image';
 import { Price } from '@/components/marketplace/price';
 import {
@@ -9,59 +8,12 @@ import {
     LoadingIndicator,
 } from '@/components/marketplace/states';
 import { Button } from '@/components/ui/button';
-import { api, ApiError } from '@/lib/api';
+import { useCartPricing } from '@/hooks/use-cart-pricing';
 import { cart, MAX_QUANTITY, useCart } from '@/lib/cart';
-import type { CartItem } from '@/lib/cart';
 import { formatPrice } from '@/lib/money';
 import { show } from '@/routes/product';
-import { store } from '@/routes';
-import type { CartLine, CartPricing } from '@/types/marketplace';
-
-type Pricing = { for: CartItem[]; data?: CartPricing; error?: ApiError };
-
-/** Ask the server for real prices/availability of what is in the (localStorage) cart. */
-function useCartPricing(items: CartItem[]) {
-    const [pricing, setPricing] = useState<Pricing | null>(null);
-    const [retry, setRetry] = useState(0);
-
-    useEffect(() => {
-        if (items.length === 0) {
-            return;
-        }
-
-        const controller = new AbortController();
-
-        api<CartPricing>('/api/cart/validate', {
-            method: 'POST',
-            body: { items },
-            signal: controller.signal,
-        })
-            .then((data) => setPricing({ for: items, data }))
-            .catch((error: unknown) => {
-                if (!controller.signal.aborted) {
-                    setPricing({
-                        for: items,
-                        error:
-                            error instanceof ApiError
-                                ? error
-                                : new ApiError(
-                                      'Network error. Please retry.',
-                                      0,
-                                  ),
-                    });
-                }
-            });
-
-        return () => controller.abort();
-    }, [items, retry]);
-
-    return {
-        data: pricing?.data,
-        error: pricing?.for === items ? pricing.error : undefined,
-        loading: items.length > 0 && pricing?.for !== items,
-        retry: () => setRetry((n) => n + 1),
-    };
-}
+import { checkout, store } from '@/routes';
+import type { CartLine } from '@/types/marketplace';
 
 const STATUS_TEXT: Record<CartLine['status'], string | null> = {
     ok: null,
@@ -179,6 +131,7 @@ function CartLineRow({ line }: { line: CartLine }) {
 
 export default function Cart() {
     const { items } = useCart();
+    const { auth } = usePage<{ auth: { user: unknown } }>().props;
     const { data, error, loading, retry } = useCartPricing(items);
 
     return (
@@ -247,13 +200,19 @@ export default function Cart() {
                             disabled={!data.can_checkout || loading}
                         >
                             {data.can_checkout && !loading ? (
-                                <Link href="/checkout">
+                                <Link href={checkout()}>
                                     Proceed to checkout
                                 </Link>
                             ) : (
                                 'Proceed to checkout'
                             )}
                         </Button>
+                        {!auth.user && (
+                            <p className="text-sm text-muted-foreground">
+                                You&apos;ll be asked to log in or create an
+                                account at checkout. Your cart is kept.
+                            </p>
+                        )}
                         <p className="text-xs text-muted-foreground">
                             Prices and availability are confirmed again at
                             checkout. Digital keys are delivered instantly.

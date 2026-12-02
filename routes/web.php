@@ -11,8 +11,17 @@ Route::get('product/{slug}', fn (string $slug) => Inertia::render('shop/product'
     ->name('product.show');
 Route::inertia('cart', 'shop/cart')->name('cart');
 
-Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+// Pages that need a customer account. Guests are sent to the login page and, after logging in
+// or registering, Laravel returns them to the page they originally asked for ("intended" URL).
+Route::middleware('auth')->group(function () {
+    Route::inertia('checkout', 'shop/checkout')->name('checkout');
+    Route::inertia('orders', 'shop/orders')->name('orders.index');
+    Route::get('orders/{order}', fn (int $order) => Inertia::render('shop/order', ['orderId' => $order]))
+        ->whereNumber('order')
+        ->name('orders.show');
+
+    // The starter kit's dashboard is replaced by the order history.
+    Route::redirect('dashboard', '/orders')->name('dashboard');
 });
 
 require __DIR__.'/settings.php';

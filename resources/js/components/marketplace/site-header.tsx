@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useCart } from '@/lib/cart';
 import { cart, home, login, logout, register, store } from '@/routes';
+import { index as orders } from '@/routes/orders';
 import { edit } from '@/routes/profile';
 import type { User as UserType } from '@/types';
 
@@ -87,7 +88,7 @@ export function SiteHeader() {
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem asChild>
                                     <Link
-                                        href="/orders"
+                                        href={orders()}
                                         className="cursor-pointer"
                                     >
                                         <Package className="mr-2" />

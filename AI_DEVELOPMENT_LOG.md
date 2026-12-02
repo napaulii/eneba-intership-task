@@ -87,32 +87,72 @@ Endpoints: `GET /api/home`, `/api/filters`, `/api/products`, `/api/products/{slu
 - A weak test that only asserted the route had the `web` middleware was deleted (it did not prove CSRF enforcement); CSRF was verified manually instead.
 
 ### Prompt (Phase 4)
+
 "Start Phase 4" — storefront frontend: shared layout and navigation, homepage, catalog, product page, global search, cart.
 
 ### Phase 4 — Frontend decisions
-| Decision | Reason |
-|---|---|
-| App branded **PixelKeys** (own name/logo), Eneba-*inspired* palette: deep purple surfaces, yellow primary, light-purple text, Roboto font | Resembles the reference without copying its brand/assets; `APP_NAME` updated in `.env.example` |
-| Re-pointed the starter kit's shadcn CSS variables (`resources/css/app.css`) to the marketplace palette instead of restyling each component | Existing auth, settings and UI components (buttons, inputs, checkboxes, dropdowns) pick up the theme automatically, so every page is consistent including login/register |
-| Storefront pages live in `resources/js/pages/shop/*` and get `MarketplaceLayout` (header + global search + footer) via the layout resolver in `app.tsx` | One place decides the shell; auth/settings pages keep their own layouts |
-| Pages are thin Inertia shells that fetch JSON from `/api/*` with a small `useApi` hook | Matches the REST architecture; keeps the previous list while a new filter loads |
-| Store state lives in the URL (`/store?q=&platform=Steam,Xbox&min_price=&sort=&page=`) and filters navigate with Inertia `router.get(..., {preserveState, preserveScroll})` | Shareable/bookmarkable links; browser back/forward just work; the global search box and filters read the same source |
-| Cart in `localStorage` (`lib/cart.ts`, `useSyncExternalStore`), storing only `{offer_id, quantity}` | Assignment allows localStorage; prices/stock always come from `POST /api/cart/validate` so the browser can't set a price |
-| API client reads Laravel's `XSRF-TOKEN` cookie and sends `X-XSRF-TOKEN` | Keeps CSRF protection on for POSTs |
-| Cover images have a gradient/initials fallback if the CDN image fails | Required "fallback images" |
+
+| Decision                                                                                                                                                                   | Reason                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| App branded **PixelKeys** (own name/logo), Eneba-_inspired_ palette: deep purple surfaces, yellow primary, light-purple text, Roboto font                                  | Resembles the reference without copying its brand/assets; `APP_NAME` updated in `.env.example`                                                                           |
+| Re-pointed the starter kit's shadcn CSS variables (`resources/css/app.css`) to the marketplace palette instead of restyling each component                                 | Existing auth, settings and UI components (buttons, inputs, checkboxes, dropdowns) pick up the theme automatically, so every page is consistent including login/register |
+| Storefront pages live in `resources/js/pages/shop/*` and get `MarketplaceLayout` (header + global search + footer) via the layout resolver in `app.tsx`                    | One place decides the shell; auth/settings pages keep their own layouts                                                                                                  |
+| Pages are thin Inertia shells that fetch JSON from `/api/*` with a small `useApi` hook                                                                                     | Matches the REST architecture; keeps the previous list while a new filter loads                                                                                          |
+| Store state lives in the URL (`/store?q=&platform=Steam,Xbox&min_price=&sort=&page=`) and filters navigate with Inertia `router.get(..., {preserveState, preserveScroll})` | Shareable/bookmarkable links; browser back/forward just work; the global search box and filters read the same source                                                     |
+| Cart in `localStorage` (`lib/cart.ts`, `useSyncExternalStore`), storing only `{offer_id, quantity}`                                                                        | Assignment allows localStorage; prices/stock always come from `POST /api/cart/validate` so the browser can't set a price                                                 |
+| API client reads Laravel's `XSRF-TOKEN` cookie and sends `X-XSRF-TOKEN`                                                                                                    | Keeps CSRF protection on for POSTs                                                                                                                                       |
+| Cover images have a gradient/initials fallback if the CDN image fails                                                                                                      | Required "fallback images"                                                                                                                                               |
 
 Built: header with global search (debounced suggestions, keyboard navigation, "see all results"), cart badge, account menu; footer; `ProductCard`, `ProductGrid`, `ProductSection` (horizontal scroller), `HeroBanner`, `SellerOfferCard`, `FilterSidebar`, `Pagination`, loading/empty/error states; pages `shop/home`, `shop/store`, `shop/product`, `shop/cart`; removed the starter `welcome` page. Login/register/sidebar now show the PixelKeys logo.
 
 ### Verification (Phase 4)
+
 - `npm run check` (lint + format, deny-warnings), `tsc --noEmit`, `npm run build`, PHP tests (51; 49 pass, 2 skipped), PHPStan and Pint all pass.
 - Checked in the browser pane against the seeded DB: homepage sections render from the API; store filters/sort via URL; typo search `cyberpnk` shows Cyberpunk 2077 in the dropdown; clicking it opens the product page with 3 compared offers and a "Best price" badge; Add/Buy now fill the cart; cart totals match (2 x 17.84 + 18.54 = 54.22); quantity stepper and Remove work; empty cart, unknown product (404), no search results and invalid filter (422) each show a proper state; login page is themed; mobile layout checked on store and homepage.
 - Only console errors seen were the intentional 404 and 422 from the edge-case checks.
 - Not done yet: checkout, order confirmation, order history (Phase 5). The cart's "Proceed to checkout" and the header's "My orders" link point at `/checkout` and `/orders`, which do not exist until Phase 5.
 
 ### Errors / fixes (Phase 4)
+
 - Screenshots in the browser pane sometimes showed the previous frame (the page had already updated); verified state through the DOM/localStorage instead of trusting a single screenshot.
 - Dev server note: `VITE_APP_NAME` is read when Vite starts, so the running dev server still shows the old title until restarted.
 - Small polish after testing: dismiss the "added to cart" toast on Buy now, clear the search box after choosing a suggestion, rebrand auth/sidebar logos.
+
+### Prompt (Phase 5)
+"Start Phase 5" — complete purchase flow: authentication integration, checkout, simulated payment, key delivery, order confirmation and order history.
+
+### Phase 5 — Decisions
+| Decision | Reason |
+|---|---|
+| `/checkout`, `/orders`, `/orders/{id}` sit behind Laravel's `auth` middleware; guests are redirected to login and then returned to the page they wanted (Laravel "intended" URL), also after registering | Required protection with no custom auth code; the cart survives because it is in localStorage |
+| Fortify `home` changed from `/dashboard` to `/`; `/dashboard` now redirects to the order history; the starter dashboard page was removed; auth tests updated accordingly | The starter dashboard had no purpose in a storefront |
+| Settings pages moved from the sidebar layout to the storefront layout | One consistent look and navigation across the app |
+| Simulated payment has only a payment-method choice (card / PayPal), **no card fields** | Collecting card-like input in a fake form would be misleading and unnecessary; UI states clearly that nothing is processed |
+| Checkout sends only `items`, `payment_method` and `expected_total_cents`; on 409 (price changed) or 422 (unavailable) the page re-validates and shows the new prices | Server stays the source of truth while the customer gets a clear message |
+| After a successful payment the cart is cleared immediately and the page shows a short "opening your order" state | Prevents accidental double-purchase and avoids flashing an empty-cart screen |
+| Confirmation and history are the same data source: `GET /api/orders/{id}` (keys, owner only) and `GET /api/orders` (no keys). A `?placed=1` query shows the success banner | No duplicated logic; keys are fetched fresh, never stored in the browser |
+| Shared `useCartPricing` hook used by cart and checkout | One implementation of price/stock validation on the client |
+
+Built: `shop/checkout`, `shop/order` (confirmation + key copy buttons), `shop/orders` (history); header and footer link to order history.
+
+### Verification (Phase 5)
+- New Pest tests (`PurchasePagesTest`, updated auth/dashboard tests): guests redirected for customer pages, pages render for logged-in users, public pages open to guests, intended-URL redirect after login and after registration. Full suite: 61 tests, 59 pass, 2 skipped (pre-existing). PHPStan, Pint, `npm run check`, `tsc` and the production build pass.
+- Real browser end-to-end run on a **separate throwaway SQLite database** (second server on 127.0.0.1:8001) so the dev database stayed untouched (verified: 0 orders, 0 sold keys there):
+  1. Guest added Elden Ring (GameStash, EUR 32.59) via Buy now -> cart -> Proceed to checkout -> redirected to login.
+  2. Registered a new test account -> returned to `/checkout` automatically.
+  3. Paid -> redirected to `/orders/1?placed=1` showing the success banner and one activation key with a copy button; cart emptied.
+  4. DB check: 1 order (paid/completed, EUR 32.59), 1 order item, that key `sold` with `sold_at` set, 375 keys still available.
+  5. Order history lists the order; `/api/orders/1` = 200 for the owner, 403 for another user's order, 404 for a missing one; the UI shows "Order not available".
+  6. Price-change test: changed an offer price in the DB after the checkout page loaded, then paid -> server refused (409), page showed the warning and re-priced the button; no order or key was consumed.
+  7. Logged out via the account menu: header shows Log in / Sign up, `/api/orders/1` = 401, `/orders` redirects.
+- Settings page checked on the new layout.
+- Not yet tested in a browser: two simultaneous checkouts for the last key (covered by unit tests on SQLite; real row locking needs PostgreSQL, planned before deployment), and tablet/desktop widths for checkout and order pages.
+
+### Errors / fixes (Phase 5)
+- Running `wayfinder:generate` by hand dropped the `.form()` helpers that the Vite plugin normally generates (type errors in the auth pages); regenerated with `--with-form`.
+- Two planned text replacements silently missed because the formatter had rewrapped the lines; caught by lint (unused imports) and fixed.
+- The first run of the new page test failed because the page files did not exist yet, which confirmed the test really checks page existence.
+- Copy fix: "Payment paid" -> "Payment: paid".
 
 ## Full conversation transcript
 

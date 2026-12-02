@@ -99,3 +99,27 @@ export type CartPricing = {
     total_cents: number;
     can_checkout: boolean;
 };
+
+export type OrderItem = {
+    id: number;
+    price_cents: number;
+    product: {
+        name: string;
+        slug: string;
+        cover_image_url: string | null;
+        platform: string;
+        region: string;
+    };
+    seller: { name: string };
+    /** Only present on the single-order endpoint, for the order's owner. */
+    key?: string;
+};
+
+export type Order = {
+    id: number;
+    total_cents: number;
+    status: string;
+    payment_status: string;
+    created_at: string;
+    items: OrderItem[];
+};
